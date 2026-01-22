@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚗 SISTEMA VEHICULAR NFC</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0c2461, #1e3799);
+            min-height: 100vh;
+            padding: 15px;
+            color: #333;
+            position: relative;
+        }
+        
+        body.custom-bg {
+            background: none !important;
+        }
+        
+        #customBackground {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -1;
+            opacity: 0.5; /* Más visible */
+        }
+        
+        /* CONTENEDOR MUY TRANSPARENTE */
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.2); /* MUY transparente - 20% opaco */
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            overflow: hidden;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        /* NOTIFICACIONES */
+        .notification-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            max-width: 350px;
+            width: 100%;
+        }
+        
+        .notification {
+            padding: 12px 15px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            color: white;
+            font-weight: bold;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+            animation: slideIn 0.3s ease-out;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .notification.success { background: #27ae60; }
+        .notification.error { background: #e74c3c; }
+        .notification.info { background: #3498db; }
+        .notification.warning { background: #f39c12; }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* PANELES MUY TRANSPARENTES */
+        .panel {
+            background: rgba(255, 255, 255, 0.15); /* MUY transparente - 15% opaco */
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        /* HEADER TRANSPARENTE */
+        .header {
+            background: rgba(44, 62, 80, 0.8); /* Semi-transparente */
+            color: white;
+            padding: 15px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .header h1 {
+            font-size: 1.6rem;
+            margin-bottom: 8px;
+        }
+        
+        .badge {
+            background: rgba(231, 76, 60, 0.9);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin-top: 8px;
+            display: inline-block;
+        }
+        
+        .content {
+            padding: 15px;
+        }
+        
+        h2 {
+            color: white; /* Texto blanco para mejor contraste */
+            margin-bottom: 12px;
+            font-size: 1.3rem;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+        
+        .form-group {
+            margin-bottom: 10px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: bold;
+            color: white; /* Texto blanco */
+            text-shadow: 0 1px 1px rgba(0,0,0,0.5);
+        }
+        
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            font-size: 1rem;
+            background: rgba(255, 255, 255, 0.9); /* Blanco semi-transparente */
+        }
+        
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #3498db;
+            background: white;
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.3);
+        }
+        
+        textarea {
+            min-height: 60px;
+            resize: vertical;
+        }
+        
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+        }
+        
+        @media (max-width: 600px) {
+            .grid-2, .grid-3 {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .btn {
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 100%;
+            transition: all 0.2s ease;
+            margin-bottom: 5px;
+            color: white;
+        }
+        
+        /* BOTONES SEMI-TRANSPARENTES */
+        .btn-nfc { background: rgba(142, 68, 173, 0.9); }
+        .btn-file { background: rgba(52, 152, 219, 0.9); }
+        .btn-success { background: rgba(39, 174, 96, 0.9); }
+        .btn-warning { background: rgba(243, 156, 18, 0.9); }
+        .btn-danger { background: rgba(231, 76, 60, 0.9); }
+        
+        .btn:hover {
+            opacity: 0.95;
+            transform: translateY(-1px);
+        }
+        
+        .buttons-container {
+            margin: 12px 0;
+        }
+        
+        .nfc-status {
+            background: rgba(232, 244, 248, 0.3);
+            padding: 12px;
+            border-radius: 6px;
+            margin: 12px 0;
+            text-align: center;
+            border: 1px solid rgba(205, 231, 245, 0.3);
+        }
+        
+        .instruction-box {
+            background: rgba(255, 243, 205, 0.3);
+            border: 1px solid rgba(255, 234, 167, 0.4);
+            padding: 12px;
+            border-radius: 6px;
+            margin: 12px 0;
+            font-size: 0.85rem;
+        }
+        
+        .data-display {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 10px;
+            border-radius: 4px;
+            margin: 8px 0;
+            border-left: 3px solid rgba(52, 152, 219, 0.5);
+        }
+        
+        .data-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            align-items: center;
+            color: white; /* Texto blanco */
+            text-shadow: 0 1px 1px rgba(0,0,0,0.5);
+        }
+        
+        .data-item:last-child {
+            border-bottom: none;
+        }
+        
+        /* CONTROL DE FONDO */
+        .background-control {
+            position: fixed;
+            bottom: 15px;
+            right: 15px;
+            z-index: 900;
+        }
+        
+        .bg-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(52, 152, 219, 0.9);
+            color: white;
+            font-size: 1.3rem;
+            cursor: pointer;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .bg-options {
+            position: absolute;
+            bottom: 55px;
+            right: 0;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 6px;
+            padding: 8px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+            display: none;
+            min-width: 160px;
+            border: 1px solid rgba(221, 221, 221, 0.5);
+        }
+        
+        .bg-option {
+            display: block;
+            width: 100%;
+            padding: 8px;
+            margin: 3px 0;
+            border: none;
+            border-radius: 4px;
+            background: rgba(248, 249, 250, 0.8);
+            cursor: pointer;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+        
+        .bg-option:hover {
+            background: rgba(233, 236, 239, 0.9);
+        }
+        
+        /* ESTILOS PARA MÓVIL */
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            
+            .container {
+                border-radius: 12px;
+            }
+            
+            .header {
+                padding: 12px;
+            }
+            
+            .header h1 {
+                font-size: 1.4rem;
+            }
+            
+            .content {
+                padding: 12px;
+            }
+            
+            .notification-container {
+                left: 10px;
+                right: 10px;
+                max-width: none;
+            }
+            
+            .background-control {
+                bottom: 10px;
+                right: 10px;
+            }
+            
+            /* En móvil, hacer inputs más sólidos para mejor usabilidad */
+            input, textarea {
+                background: rgba(255, 255, 255, 0.95);
+            }
+        }
+        
+        /* CLASES PARA ALERTAS */
+        .alert-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-left: 5px;
+            color: white;
+        }
+        
+        .alert-badge.urgent { background: #e74c3c; }
+        .alert-badge.warning { background: #f39c12; }
+        
+        /* MEJORAR LEGIBILIDAD */
+        .dark-text {
+            color: #2c3e50;
+            text-shadow: 0 1px 1px rgba(255, 255, 255, 0.7);
+        }
+        
+        /* ESTILOS ESPECÍFICOS PARA TEXTO OSCURO EN ALGUNOS ELEMENTOS */
+        .instruction-box h3,
+        .instruction-box p,
+        .nfc-status h3,
+        .nfc-status p {
+            color: #2c3e50;
+            text-shadow: 0 1px 1px rgba(255, 255, 255, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <!-- FONDO PERSONALIZADO -->
+    <img id="customBackground" src="" alt="Fondo personalizado" style="display: none;">
+    
+    <!-- CONTROL DE FONDO -->
+    <div class="background-control">
+        <button class="bg-btn" onclick="toggleBackgroundOptions()">🎨</button>
+        <div class="bg-options" id="bgOptions">
+            <button class="bg-option" onclick="setDefaultBackground()">🎨 Normal</button>
+            <button class="bg-option" onclick="cargarFotoFondo()">📷 Usar foto</button>
+            <button class="bg-option" onclick="quitarFondo()">🗑️ Quitar</button>
+        </div>
+    </div>
+    
+    <!-- NOTIFICACIONES -->
+    <div class="notification-container" id="notificationContainer"></div>
+    
+    <div class="container">
+        <div class="header">
+            <h1>🚗 SISTEMA VEHICULAR NFC</h1>
+            <p>Datos persistentes en llaveros NFC - 100% Offline</p>
+            <div class="badge">📲 SOLO ANDROID con CHROME</div>
+        </div>
+        
+        <div class="content">
+            <div class="instruction-box">
+                <h3 class="dark-text">⚠️ PARA QUE FUNCIONE EL NFC</h3>
+                <p class="dark-text">1. Guarda este archivo en tu Android</p>
+                <p class="dark-text">2. Ábrelo con <strong>Chrome</strong> desde Archivos</p>
+                <p class="dark-text">3. Acepta los permisos de NFC</p>
+            </div>
+            
+            <div class="panel">
+                <h2>📝 DATOS DEL VEHÍCULO</h2>
+                
+                <div class="form-group">
+                    <label>🚘 Matrícula:</label>
+                    <input type="text" id="matricula" placeholder="Ej: 1234 ABC" value="4567 XYZ">
+                </div>
+                
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>🛣️ Kilómetros:</label>
+                        <input type="number" id="kilometros" value="125430">
+                    </div>
+                    <div class="form-group">
+                        <label>⛽ Último repostaje (L):</label>
+                        <input type="number" step="0.1" id="litros" value="42.5">
+                    </div>
+                </div>
+                
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>✅ Próxima ITV:</label>
+                        <input type="date" id="itv" value="2024-12-15">
+                    </div>
+                    <div class="form-group">
+                        <label>🛡️ Vencimiento seguro:</label>
+                        <input type="date" id="seguro" value="2024-11-30">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>📝 Notas:</label>
+                    <textarea id="notas" placeholder="Observaciones...">Cambio filtro próximo</textarea>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <div class="nfc-status">
+                    <h3 class="dark-text">🔍 ESTADO NFC</h3>
+                    <p class="dark-text" id="nfcStatus">Inicializando...</p>
+                    <p class="dark-text" id="nfcDetail"></p>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>⚡ ACCIONES NFC</h2>
+                
+                <div class="grid-3">
+                    <button class="btn btn-nfc" onclick="escribirNFC()">💾 ESCRIBIR</button>
+                    <button class="btn btn-nfc" onclick="leerNFC()">📖 LEER</button>
+                    <button class="btn btn-danger" onclick="verificarVencimientos()">🔔 ALERTAS</button>
+                </div>
+                
+                <div class="grid-3">
+                    <button class="btn btn-file" onclick="exportarJSON()">⬇️ EXPORTAR</button>
+                    <button class="btn btn-file" onclick="importarJSON()">⬆️ IMPORTAR</button>
+                    <button class="btn btn-warning" onclick="limpiarDatos()">🗑️ LIMPIAR</button>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>📊 DATOS ACTUALES</h2>
+                <div id="datosContainer" class="data-display"></div>
+            </div>
+            
+            <div class="panel" id="alertasPanel" style="display: none;">
+                <h2>🚨 ALERTAS</h2>
+                <div id="alertasContainer" class="data-display"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== FUNCIONES PRINCIPALES ====================
+        
+        let ndefReader = null;
+        let nfcActivo = false;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarDatosGuardados();
+            cargarFondoGuardado();
+            verificarNFC();
+            mostrarDatos();
+            
+            // Event listeners para guardar automáticamente
+            document.querySelectorAll('input, textarea').forEach(input => {
+                input.addEventListener('change', function() {
+                    guardarLocal();
+                    mostrarDatos();
+                });
+            });
+        });
+        
+        // ==================== FONDO PERSONALIZADO ====================
+        
+        function toggleBackgroundOptions() {
+            const options = document.getElementById('bgOptions');
+            options.style.display = options.style.display === 'block' ? 'none' : 'block';
+        }
+        
+        function setDefaultBackground() {
+            document.body.classList.remove('custom-bg');
+            const bgImg = document.getElementById('customBackground');
+            bgImg.style.display = 'none';
+            localStorage.removeItem('vehiculoBackground');
+            mostrarNotificacion("Fondo normal", "success");
+            toggleBackgroundOptions();
+        }
+        
+        function cargarFotoFondo() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = function(e) {
+                if (e.target.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const bgImg = document.getElementById('customBackground');
+                        bgImg.src = e.target.result;
+                        bgImg.style.display = 'block';
+                        document.body.classList.add('custom-bg');
+                        localStorage.setItem('vehiculoBackground', e.target.result);
+                        mostrarNotificacion("Fondo establecido", "success");
+                    };
+                    reader.readAsDataURL(e.target.files[0]);
+                }
+            };
+            input.click();
+            toggleBackgroundOptions();
+        }
+        
+        function quitarFondo() {
+            setDefaultBackground();
+        }
+        
+        function cargarFondoGuardado() {
+            const saved = localStorage.getItem('vehiculoBackground');
+            if (saved) {
+                const bgImg = document.getElementById('customBackground');
+                bgImg.src = saved;
+                bgImg.style.display = 'block';
+                document.body.classList.add('custom-bg');
+            }
+        }
+        
+        // ==================== NOTIFICACIONES ====================
+        
+        function mostrarNotificacion(mensaje, tipo = "info", duracion = 2000) {
+            const notification = document.createElement("div");
+            notification.className = `notification ${tipo}`;
+            notification.innerHTML = `
+                <span>${mensaje}</span>
+                <button onclick="this.parentElement.remove()" style="background:none;border:none;color:white;cursor:pointer">×</button>
+            `;
+            
+            const container = document.getElementById("notificationContainer");
+            container.appendChild(notification);
+            
+            if (duracion > 0) {
+                setTimeout(() => {
+                    if (notification.parentElement) {
+                        notification.remove();
+                    }
+                }, duracion);
+            }
+        }
+        
+        // ==================== NFC ====================
+        
+        function verificarNFC() {
+            if (!('NDEFReader' in window)) {
+                document.getElementById('nfcStatus').textContent = "❌ NFC NO DISPONIBLE";
+                document.getElementById('nfcDetail').textContent = "Solo Android Chrome 89+";
+                nfcActivo = false;
+                return;
+            }
+            
+            document.getElementById('nfcStatus').textContent = "✅ NFC DISPONIBLE";
+            document.getElementById('nfcDetail').textContent = "Listo para usar";
+            nfcActivo = true;
+        }
+        
+        async function escribirNFC() {
+            if (!nfcActivo) {
+                mostrarNotificacion("NFC no disponible", "error");
+                return;
+            }
+            
+            try {
+                const datos = obtenerDatosDelFormulario();
+                mostrarNotificacion("Acerca llavero NFC vacío...", "info", 5000);
+                
+                const writer = new NDEFReader();
+                await writer.write({
+                    records: [
+                        {
+                            recordType: "url",
+                            data: window.location.href
+                        },
+                        {
+                            recordType: "mime",
+                            mediaType: "application/json",
+                            data: new TextEncoder().encode(JSON.stringify(datos))
+                        }
+                    ]
+                });
+                
+                mostrarNotificacion("Datos guardados en NFC", "success");
+            } catch (error) {
+                mostrarNotificacion("Error: " + error.message, "error");
+            }
+        }
+        
+        async function leerNFC() {
+            if (!nfcActivo) {
+                mostrarNotificacion("NFC no disponible", "error");
+                return;
+            }
+            
+            try {
+                mostrarNotificacion("Acerca llavero NFC...", "info", 10000);
+                
+                ndefReader = new NDEFReader();
+                ndefReader.addEventListener("reading", function(event) {
+                    for (const record of event.message.records) {
+                        if (record.recordType === "mime" && record.mediaType === "application/json") {
+                            try {
+                                const decoder = new TextDecoder();
+                                const datos = JSON.parse(decoder.decode(record.data));
+                                cargarDatosEnFormulario(datos);
+                                guardarLocal();
+                                mostrarDatos();
+                                mostrarNotificacion("Datos cargados desde NFC", "success");
+                            } catch (e) {
+                                console.error(e);
+                            }
+                        }
+                    }
+                });
+                
+                await ndefReader.scan();
+            } catch (error) {
+                mostrarNotificacion("Error: " + error.message, "error");
+            }
+        }
+        
+        // ==================== GESTIÓN DE DATOS ====================
+        
+        function obtenerDatosDelFormulario() {
+            return {
+                matricula: document.getElementById('matricula').value,
+                kilometros: document.getElementById('kilometros').value || 0,
+                litros: document.getElementById('litros').value || 0,
+                itv: document.getElementById('itv').value,
+                seguro: document.getElementById('seguro').value,
+                notas: document.getElementById('notas').value,
+                fecha: new Date().toISOString()
+            };
+        }
+        
+        function cargarDatosEnFormulario(datos) {
+            document.getElementById('matricula').value = datos.matricula || '';
+            document.getElementById('kilometros').value = datos.kilometros || '';
+            document.getElementById('litros').value = datos.litros || '';
+            document.getElementById('itv').value = datos.itv || '';
+            document.getElementById('seguro').value = datos.seguro || '';
+            document.getElementById('notas').value = datos.notas || '';
+        }
+        
+        function guardarLocal() {
+            localStorage.setItem('vehiculoData', JSON.stringify(obtenerDatosDelFormulario()));
+        }
+        
+        function cargarDatosGuardados() {
+            try {
+                const datos = localStorage.getItem('vehiculoData');
+                if (datos) {
+                    cargarDatosEnFormulario(JSON.parse(datos));
+                }
+            } catch (e) {
+                // Sin datos guardados
+            }
+        }
+        
+        function mostrarDatos() {
+            const datos = obtenerDatosDelFormulario();
+            const container = document.getElementById('datosContainer');
+            const hoy = new Date();
+            
+            let html = '';
+            html += `<div class="data-item"><span>🚘 Matrícula:</span><span><strong>${datos.matricula || 'No'}</strong></span></div>`;
+            html += `<div class="data-item"><span>🛣️ Kilómetros:</span><span>${parseInt(datos.kilometros).toLocaleString('es')} km</span></div>`;
+            html += `<div class="data-item"><span>⛽ Último repostaje:</span><span>${datos.litros ? datos.litros + ' L' : 'No'}</span></div>`;
+            
+            // ITV con alerta
+            let itvHtml = datos.itv || 'No definida';
+            if (datos.itv) {
+                const dias = Math.ceil((new Date(datos.itv) - hoy) / (1000 * 60 * 60 * 24));
+                if (dias < 0) itvHtml += ' <span class="alert-badge urgent">VENCIDO</span>';
+                else if (dias <= 30) itvHtml += ' <span class="alert-badge warning">PRÓXIMO</span>';
+            }
+            html += `<div class="data-item"><span>✅ Próxima ITV:</span><span>${itvHtml}</span></div>`;
+            
+            // Seguro con alerta
+            let seguroHtml = datos.seguro || 'No definida';
+            if (datos.seguro) {
+                const dias = Math.ceil((new Date(datos.seguro) - hoy) / (1000 * 60 * 60 * 24));
+                if (dias < 0) seguroHtml += ' <span class="alert-badge urgent">VENCIDO</span>';
+                else if (dias <= 30) seguroHtml += ' <span class="alert-badge warning">PRÓXIMO</span>';
+            }
+            html += `<div class="data-item"><span>🛡️ Vencimiento seguro:</span><span>${seguroHtml}</span></div>`;
+            
+            if (datos.notas) {
+                html += `<div class="data-item"><span>📝 Notas:</span><span>${datos.notas.substring(0, 40)}${datos.notas.length > 40 ? '...' : ''}</span></div>`;
+            }
+            
+            container.innerHTML = html;
+        }
+        
+        // ==================== ALERTAS ====================
+        
+        function verificarVencimientos() {
+            const datos = obtenerDatosDelFormulario();
+            const hoy = new Date();
+            const alertas = [];
+            
+            if (datos.itv) {
+                const dias = Math.ceil((new Date(datos.itv) - hoy) / (1000 * 60 * 60 * 24));
+                if (dias < 0) alertas.push(`🚨 ITV VENCIDA hace ${Math.abs(dias)} días`);
+                else if (dias <= 7) alertas.push(`⚠️ ITV caduca en ${dias} días`);
+            }
+            
+            if (datos.seguro) {
+                const dias = Math.ceil((new Date(datos.seguro) - hoy) / (1000 * 60 * 60 * 24));
+                if (dias < 0) alertas.push(`🚨 SEGURO VENCIDO hace ${Math.abs(dias)} días`);
+                else if (dias <= 7) alertas.push(`⚠️ Seguro caduca en ${dias} días`);
+            }
+            
+            const panel = document.getElementById("alertasPanel");
+            const container = document.getElementById("alertasContainer");
+            
+            if (alertas.length === 0) {
+                panel.style.display = "none";
+                mostrarNotificacion("✅ Todo en orden", "success");
+            } else {
+                panel.style.display = "block";
+                container.innerHTML = alertas.map(a => `<div class="data-item">${a}</div>`).join('');
+                mostrarNotificacion(`⚠️ ${alertas.length} alerta(s)`, "warning");
+            }
+        }
+        
+        // ==================== IMPORTAR/EXPORTAR ====================
+        
+        function exportarJSON() {
+            const datos = obtenerDatosDelFormulario();
+            const blob = new Blob([JSON.stringify(datos, null, 2)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `vehiculo_${datos.matricula || 'datos'}.json`;
+            a.click();
+            mostrarNotificacion("JSON exportado", "success");
+        }
+        
+        function importarJSON() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = function(e) {
+                if (e.target.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        try {
+                            const datos = JSON.parse(e.target.result);
+                            cargarDatosEnFormulario(datos);
+                            guardarLocal();
+                            mostrarDatos();
+                            mostrarNotificacion("JSON importado", "success");
+                        } catch (error) {
+                            mostrarNotificacion("Error importando JSON", "error");
+                        }
+                    };
+                    reader.readAsText(e.target.files[0]);
+                }
+            };
+            input.click();
+        }
+        
+        function limpiarDatos() {
+            if (confirm("¿Limpiar todos los datos?")) {
+                document.getElementById('matricula').value = '';
+                document.getElementById('kilometros').value = '';
+                document.getElementById('litros').value = '';
+                document.getElementById('itv').value = '';
+                document.getElementById('seguro').value = '';
+                document.getElementById('notas').value = '';
+                localStorage.removeItem('vehiculoData');
+                mostrarDatos();
+                document.getElementById("alertasPanel").style.display = "none";
+                mostrarNotificacion("Datos limpiados", "warning");
+            }
+        }
+        
+        // Cerrar menú al hacer clic fuera
+        document.addEventListener('click', function(event) {
+            const bgOptions = document.getElementById('bgOptions');
+            const bgBtn = document.querySelector('.bg-btn');
+            
+            if (bgOptions.style.display === 'block' && 
+                !bgOptions.contains(event.target) && 
+                !bgBtn.contains(event.target)) {
+                bgOptions.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
